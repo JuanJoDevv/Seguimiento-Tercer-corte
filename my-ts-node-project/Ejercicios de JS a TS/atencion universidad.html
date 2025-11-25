@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Atención Universidad — Simulador</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#2563eb;
+      --accent-2:#1e40af;
+      --success:#16a34a;
+      --danger:#ef4444;
+      --glass: rgba(15,23,42,0.03);
+      --radius:12px;
+      --shadow: 0 8px 30px rgba(2,6,23,0.06);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:var(--bg); color:#0f172a}
+    .container{max-width:1200px;margin:28px auto;padding:20px;display:grid;grid-template-columns:1fr 420px;gap:20px}
+    header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:800}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    /* Left panel: services & queue */
+    .panel{background:var(--card);border-radius:12px;padding:16px;box-shadow:var(--shadow);border:1px solid rgba(2,6,23,0.04)}
+    .section{margin-bottom:14px}
+    .section h2{margin:0 0 10px 0;font-size:16px}
+    .services{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+    .service{
+      padding:10px;border-radius:10px;background:var(--glass);display:flex;flex-direction:column;gap:8px;border:1px solid rgba(2,6,23,0.03)
+    }
+    .service .title{font-weight:700}
+    .service small{color:var(--muted)}
+
+    /* Ticket form */
+    .form-row{display:grid;grid-template-columns:1fr 140px;gap:10px}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type="text"], input[type="tel"], select, textarea{
+      width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef8;background:#fff;outline:none;font-size:14px;
+    }
+    textarea{min-height:80px;resize:vertical}
+    .btn{padding:10px 12px;border-radius:8px;border:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(15,23,42,0.06);color:var(--accent)}
+    .btn.warn{background:linear-gradient(90deg,#f59e0b,#d97706)}
+
+    /* Right panel: counters & queue list */
+    .counters{display:flex;flex-direction:column;gap:10px}
+    .counter{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid rgba(2,6,23,0.04)}
+    .counter .meta{display:flex;gap:10px;align-items:center}
+    .counter .num{font-weight:800;font-family:var(--mono);font-size:18px;color:var(--accent-2)}
+    .counter .status{font-size:13px;color:var(--muted)}
+
+    .queue-list{max-height:420px;overflow:auto;padding-right:6px;display:flex;flex-direction:column;gap:8px}
+    .ticket{
+      display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid rgba(2,6,23,0.04)
+    }
+    .ticket .left{display:flex;gap:12px;align-items:center}
+    .ticket .badge{width:56px;height:56px;border-radius:8px;background:linear-gradient(90deg,#eef2ff,#e0e7ff);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent-2);font-family:var(--mono)}
+    .ticket .info{display:flex;flex-direction:column}
+    .ticket .info .who{font-weight:700}
+    .ticket .info .what{color:var(--muted);font-size:13px}
+    .ticket .actions{display:flex;gap:8px;align-items:center}
+
+    /* small helpers */
+    .muted{color:var(--muted);font-size:13px}
+    .row-inline{display:flex;gap:8px;align-items:center}
+    .kbd{font-family:var(--mono);background:#f1f5f9;padding:4px 8px;border-radius:6px;border:1px solid rgba(2,6,23,0.03);font-size:13px}
+
+    /* toast */
+    .toasts{position:fixed;right:20px;bottom:20px;display:grid;gap:8px;z-index:9999}
+    .toast{background:#0f172a;color:white;padding:10px 12px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2)}
+    .toast.success{background:linear-gradient(90deg,var(--success),#059669)}
+    .toast.info{background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+    .toast.warn{background:linear-gradient(90deg,#f97316,#f43f5e)}
+
+    /* responsive */
+    @media (max-width:980px){
+      .container{grid-template-columns:1fr; padding:12px}
+      .right{order:2}
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="Simulador de atención universidad">
+    <header>
+      <div class="brand">
+        <div class="logo">U</div>
+        <div>
+          <h1>Atención Universidad — Simulación</h1>
+          <p class="lead">Genera tickets, administra colas y atiende estudiantes en tiempo real</p>
+        </div>
+      </div>
+
+      <div class="row-inline">
+        <div class="muted">Operador:</div>
+        <div class="kbd" id="operator-name">Invitado</div>
+        <button class="btn ghost" id="btn-set-operator" title="Asignar nombre de operador">Asignar</button>
+      </div>
+    </header>
+
+    <!-- Left: services, ticket creation, history -->
+    <main class="panel left">
+      <section class="section">
+        <h2>Servicios disponibles</h2>
+        <div class="services" id="services">
+          <!-- dynamically populated -->
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Generar ticket</h2>
+        <form id="ticket-form" onsubmit="return false;">
+          <div style="display:grid;gap:10px">
+            <div>
+              <label for="student-name">Nombre del estudiante</label>
+              <input id="student-name" type="text" placeholder="Ej: Juan Pérez" required />
+            </div>
+
+            <div class="form-row">
+              <div>
+                <label for="student-id">Documento / Matrícula</label>
+                <input id="student-id" type="text" placeholder="Ej: 202100123" />
+              </div>
+              <div>
+                <label for="service-select">Servicio</label>
+                <select id="service-select" required>
+                  <!-- options populated -->
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="notes">Motivo / Observaciones</label>
+              <textarea id="notes" placeholder="Breve descripción del trámite (opcional)"></textarea>
+            </div>
+
+            <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+              <button class="btn" id="btn-generate">Generar ticket</button>
+              <button class="btn ghost" id="btn-generate-fast" title="Generar ticket rápido (sin llenar todo)">Generación rápida</button>
+              <div class="muted" style="margin-left:auto">Tickets hoy: <span id="tickets-count">0</span></div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <section class="section">
+        <h2>Historial de atención</h2>
+        <div id="history" style="max-height:180px;overflow:auto;padding:8px;border-radius:8px;background:var(--glass);border:1px solid rgba(2,6,23,0.03)"></div>
+      </section>
+    </main>
+
+    <!-- Right: counters and queue -->
+    <aside class="panel right">
+      <section class="section">
+        <h2>Mostradores / Ventanillas</h2>
+        <div class="counters" id="counters">
+          <!-- dynamic counters -->
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn ghost" id="btn-add-counter">Agregar mostrador</button>
+          <button class="btn ghost" id="btn-reset">Reiniciar sistema</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Cola de espera</h2>
+        <div class="queue-list" id="queue-list" aria-live="polite">
+          <!-- tickets -->
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn" id="btn-call-next">Llamar siguiente</button>
+          <button class="btn warn" id="btn-skip">Saltar</button>
+          <button class="btn ghost" id="btn-mark-served">Marcar atendido</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    /**************************************************************************
+     * Simulador de Atención Universidad
+     * - Interfaz completa en un solo archivo
+     * - Persistencia en localStorage
+     * - Tickets, servicios, mostradores, cola, historial, toasts
+     **************************************************************************/
+
+    // --- Datos iniciales (puedes editar) ---
+    const DEFAULT_SERVICES = [
+      { id: 's1', name: 'Admisiones', avgMinutes: 8 },
+      { id: 's2', name: 'Matrícula', avgMinutes: 12 },
+      { id: 's3', name: 'Asesoría académica', avgMinutes: 15 },
+      { id: 's4', name: 'Pagos y facturación', avgMinutes: 6 },
+      { id: 's5', name: 'Certificados', avgMinutes: 5 }
+    ];
+
+    // Estado
+    let services = [];
+    let queue = []; // array of ticket objects
+    let counters = []; // array of counter objects
+    let history = []; // served tickets
+    let operatorName = 'Invitado';
+    let ticketSeq = 0;
+
+    // Local storage keys
+    const LS_KEY = 'uni_atencion_v1';
+
+    // DOM helpers
+    const $ = id => document.getElementById(id);
+    const toastHost = $('toasts');
+
+    function toast(msg, type = 'info') {
+      const el = document.createElement('div');
+      el.className = 'toast ' + (type === 'success' ? 'success' : type === 'warn' ? 'warn' : 'info');
+      el.textContent = msg;
+      toastHost.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function saveState() {
+      const payload = { services, queue, counters, history, operatorName, ticketSeq };
+      try { localStorage.setItem(LS_KEY, JSON.stringify(payload)); } catch(e){}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (!raw) return false;
+        const p = JSON.parse(raw);
+        services = p.services || DEFAULT_SERVICES.slice();
+        queue = p.queue || [];
+        counters = p.counters || [];
+        history = p.history || [];
+        operatorName = p.operatorName || 'Invitado';
+        ticketSeq = p.ticketSeq || 0;
+        return true;
+      } catch(e){ return false; }
+    }
+
+    // --- Rendering ---
+    function renderServices() {
+      const container = $('services');
+      container.innerHTML = '';
+      services.forEach(s => {
+        const el = document.createElement('div');
+        el.className = 'service';
+        el.innerHTML = `<div class="title">${s.name}</div><small>Tiempo aprox: ${s.avgMinutes} min</small>
+          <div style="margin-top:6px;display:flex;gap:6px">
+            <button class="btn ghost" data-action="edit-service" data-id="${s.id}">Editar</button>
+            <button class="btn" data-action="add-service-ticket" data-id="${s.id}">Generar ticket</button>
+          </div>`;
+        container.appendChild(el);
+      });
+
+      // populate select
+      const sel = $('service-select');
+      sel.innerHTML = '';
+      services.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderCounters() {
+      const container = $('counters');
+      container.innerHTML = '';
+      counters.forEach(c => {
+        const el = document.createElement('div');
+        el.className = 'counter';
+        el.innerHTML = `
+          <div class="meta">
+            <div>
+              <div style="font-weight:800">Mostrador ${c.label}</div>
+              <div class="status">${c.currentTicket ? 'Atendiendo' : 'Disponible'}</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+            <div class="num">${c.currentTicket ? c.currentTicket.code : '—'}</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn ghost" data-action="call" data-id="${c.id}">Llamar</button>
+              <button class="btn ghost" data-action="release" data-id="${c.id}">Liberar</button>
+            </div>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    function renderQueue() {
+      const list = $('queue-list');
+      list.innerHTML = '';
+      if (queue.length === 0) {
+        list.innerHTML = '<div class="empty">No hay estudiantes en espera.</div>';
+        return;
+      }
+      queue.forEach(t => {
+        const el = document.createElement('div');
+        el.className = 'ticket';
+        el.innerHTML = `
+          <div class="left">
+            <div class="badge">${t.code}</div>
+            <div class="info">
+              <div class="who">${t.name} <span style="color:var(--muted);font-weight:600">(${t.id || '—'})</span></div>
+              <div class="what">${t.serviceName} • ${t.time}</div>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn ghost" data-action="assign" data-id="${t.idInternal}">Asignar</button>
+            <button class="btn ghost" data-action="remove" data-id="${t.idInternal}">Eliminar</button>
+          </div>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    function renderHistory() {
+      const host = $('history');
+      host.innerHTML = '';
+      if (history.length === 0) { host.textContent = 'Sin atenciones registradas.'; return; }
+      history.slice().reverse().forEach(h => {
+        const el = document.createElement('div');
+        el.style.padding = '6px 8px';
+        el.style.borderBottom = '1px dashed rgba(2,6,23,0.03)';
+        el.innerHTML = `<strong>${h.code}</strong> — ${h.name} • ${h.serviceName} <div class="muted">${h.servedAt} • Mostrador ${h.counterLabel}</div>`;
+        host.appendChild(el);
+      });
+    }
+
+    function updateUI() {
+      renderServices();
+      renderCounters();
+      renderQueue();
+      renderHistory();
+      $('tickets-count').textContent = queue.length + history.length;
+      $('operator-name').textContent = operatorName;
+      saveState();
+    }
+
+    // --- Utilities ---
+    function nowTime() {
+      const d = new Date();
+      return d.toLocaleString();
+    }
+
+    function genTicketCode(serviceId) {
+      ticketSeq++;
+      const svc = services.find(s => s.id === serviceId);
+      const prefix = svc ? svc.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,3) : 'TKT';
+      return `${prefix}-${String(ticketSeq).padStart(3,'0')}`;
+    }
+
+    function uid() {
+      return 'i' + Math.random().toString(36).slice(2,9);
+    }
+
+    // --- Actions ---
+    function generateTicket(data = {}) {
+      const name = data.name || $('student-name').value.trim() || 'Estudiante';
+      const idDoc = data.id || $('student-id').value.trim() || '';
+      const serviceId = data.serviceId || $('service-select').value;
+      const notes = data.notes || $('notes').value.trim() || '';
+      if (!serviceId) { toast('Selecciona un servicio', 'warn'); return; }
+
+      const svc = services.find(s => s.id === serviceId);
+      const ticket = {
+        idInternal: uid(),
+        code: genTicketCode(serviceId),
+        name,
+        id: idDoc,
+        serviceId,
+        serviceName: svc ? svc.name : 'General',
+        notes,
+        time: nowTime(),
+        status: 'waiting'
+      };
+      queue.push(ticket);
+      toast(`Ticket generado: ${ticket.code}`, 'success');
+      // clear form fields (optional)
+      $('student-name').value = '';
+      $('student-id').value = '';
+      $('notes').value = '';
+      updateUI();
+    }
+
+    function addServiceTicket(serviceId) {
+      generateTicket({ serviceId, name: 'Estudiante' });
+    }
+
+    function assignToCounter(ticketInternalId, counterId) {
+      const ticketIndex = queue.findIndex(t => t.idInternal === ticketInternalId);
+      if (ticketIndex === -1) { toast('Ticket no encontrado', 'warn'); return; }
+      const ticket = queue.splice(ticketIndex,1)[0];
+      const counter = counters.find(c => c.id === counterId);
+      if (!counter) { toast('Mostrador no encontrado', 'warn'); return; }
+      counter.currentTicket = ticket;
+      counter.currentTicket.assignedAt = nowTime();
+      toast(`Ticket ${ticket.code} asignado a Mostrador ${counter.label}`, 'info');
+      updateUI();
+    }
+
+    function callNext(counterId) {
+      const counter = counters.find(c => c.id === counterId);
+      if (!counter) return;
+      if (queue.length === 0) { toast('No hay estudiantes en cola', 'info'); return; }
+      const ticket = queue.shift();
+      counter.currentTicket = ticket;
+      counter.currentTicket.assignedAt = nowTime();
+      toast(`Llamando ${ticket.code} al Mostrador ${counter.label}`, 'info');
+      updateUI();
+    }
+
+    function releaseCounter(counterId) {
+      const counter = counters.find(c => c.id === counterId);
+      if (!counter) return;
+      if (!counter.currentTicket) { toast('Mostrador ya está libre', 'info'); return; }
+      // move to history as skipped
+      const served = {
+        ...counter.currentTicket,
+        servedAt: nowTime(),
+        counterLabel: counter.label,
+        status: 'skipped'
+      };
+      history.push(served);
+      counter.currentTicket = null;
+      toast(`Mostrador ${counter.label} liberado (ticket marcado como saltado)`, 'warn');
+      updateUI();
+    }
+
+    function markServed(counterId) {
+      const counter = counters.find(c => c.id === counterId);
+      if (!counter || !counter.currentTicket) { toast('No hay ticket en ese mostrador', 'warn'); return; }
+      const served = {
+        ...counter.currentTicket,
+        servedAt: nowTime(),
+        counterLabel: counter.label,
+        status: 'served'
+      };
+      history.push(served);
+      counter.currentTicket = null;
+      toast(`Ticket ${served.code} atendido en Mostrador ${served.counterLabel}`, 'success');
+      updateUI();
+    }
+
+    function removeTicket(ticketInternalId) {
+      const idx = queue.findIndex(t => t.idInternal === ticketInternalId);
+      if (idx !== -1) {
+        const removed = queue.splice(idx,1)[0];
+        toast(`Ticket ${removed.code} eliminado`, 'info');
+        updateUI();
+      }
+    }
+
+    // --- Counter management ---
+    function addCounter() {
+      const id = uid();
+      const label = counters.length + 1;
+      counters.push({ id, label, currentTicket: null });
+      toast(`Mostrador ${label} agregado`, 'info');
+      updateUI();
+    }
+
+    function resetSystem() {
+      if (!confirm('¿Reiniciar todo el sistema? Se perderán colas y mostradores.')) return;
+      services = DEFAULT_SERVICES.slice();
+      queue = [];
+      counters = [];
+      history = [];
+      operatorName = 'Invitado';
+      ticketSeq = 0;
+      saveState();
+      updateUI();
+      toast('Sistema reiniciado', 'info');
+    }
+
+    // --- Event wiring ---
+    document.addEventListener('DOMContentLoaded', () => {
+      // load or init
+      if (!loadState()) {
+        services = DEFAULT_SERVICES.slice();
+        queue = [];
+        counters = [];
+        history = [];
+        operatorName = 'Invitado';
+        ticketSeq = 0;
+      }
+
+      // initial UI
+      updateUI();
+
+      // form actions
+      $('btn-generate').addEventListener('click', () => generateTicket());
+      $('btn-generate-fast').addEventListener('click', () => {
+        // quick ticket: default service first
+        const svc = services[0];
+        generateTicket({ serviceId: svc ? svc.id : null, name: 'Estudiante' });
+      });
+
+      // service buttons (delegation)
+      $('services').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (action === 'add-service-ticket') addServiceTicket(id);
+        if (action === 'edit-service') {
+          const svc = services.find(s => s.id === id);
+          if (!svc) return;
+          const newName = prompt('Editar nombre del servicio', svc.name);
+          if (newName) { svc.name = newName.trim(); updateUI(); }
+        }
+      });
+
+      // counters actions (delegation)
+      $('counters').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (action === 'call') callNext(id);
+        if (action === 'release') releaseCounter(id);
+      });
+
+      // queue actions (delegation)
+      $('queue-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (action === 'assign') {
+          // assign to first available counter
+          const free = counters.find(c => !c.currentTicket);
+          if (!free) { toast('No hay mostradores libres', 'warn'); return; }
+          assignToCounter(id, free.id);
+        }
+        if (action === 'remove') removeTicket(id);
+      });
+
+      // right panel controls
+      $('btn-add-counter').addEventListener('click', addCounter);
+      $('btn-reset').addEventListener('click', resetSystem);
+
+      // main control buttons
+      $('btn-call-next').addEventListener('click', () => {
+        // call next on first free counter
+        const free = counters.find(c => !c.currentTicket);
+        if (!free) { toast('No hay mostradores libres', 'warn'); return; }
+        callNext(free.id);
+      });
+      $('btn-skip').addEventListener('click', () => {
+        // skip: move first in queue to history as skipped
+        if (queue.length === 0) { toast('Cola vacía', 'info'); return; }
+        const t = queue.shift();
+        history.push({ ...t, servedAt: nowTime(), counterLabel: '—', status: 'skipped' });
+        toast(`Ticket ${t.code} saltado`, 'warn');
+        updateUI();
+      });
+      $('btn-mark-served').addEventListener('click', () => {
+        // mark served on first counter that has ticket
+        const busy = counters.find(c => c.currentTicket);
+        if (!busy) { toast('No hay tickets en mostradores', 'info'); return; }
+        markServed(busy.id);
+      });
+
+      // operator assignment
+      $('btn-set-operator').addEventListener('click', () => {
+        const name = prompt('Nombre del operador', operatorName);
+        if (name !== null) {
+          operatorName = name.trim() || 'Invitado';
+          updateUI();
+          toast(`Operador: ${operatorName}`, 'info');
+        }
+      });
+
+      // counters initial: if none, add two
+      if (counters.length === 0) {
+        addCounter();
+        addCounter();
+      }
+
+      // keyboard shortcuts (optional)
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'n' && (e.ctrlKey || e.metaKey)) { // Ctrl/Cmd + N -> new quick ticket
+          e.preventDefault();
+          const svc = services[0];
+          generateTicket({ serviceId: svc ? svc.id : null, name: 'Estudiante' });
+        }
+      });
+    });
+
+    // expose some functions for debugging in console
+    window.__UNI_ATENCION__ = {
+      getState: () => ({ services, queue, counters, history, operatorName, ticketSeq }),
+      addCounter, generateTicket, callNext, markServed
+    };
+  </script>
+</body>
+</html>

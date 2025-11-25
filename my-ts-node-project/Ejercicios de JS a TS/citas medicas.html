@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Agenda Médica — Profesional</title>
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#0ea5e9;
+      --accent-2:#0369a1;
+      --success:#16a34a;
+      --danger:#ef4444;
+      --glass: rgba(2,6,23,0.03);
+      --radius:12px;
+      --shadow: 0 10px 30px rgba(2,6,23,0.06);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:var(--bg); color:#0f172a}
+    .wrap{max-width:1200px;margin:28px auto;padding:20px;display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+    header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:800}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    /* Left column: scheduler */
+    .panel{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);border:1px solid rgba(2,6,23,0.04)}
+    .section{margin-bottom:14px}
+    .section h2{margin:0 0 12px 0;font-size:16px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], input[type="date"], input[type="time"], select, textarea{
+      width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef8;background:#fff;outline:none;font-size:14px;
+    }
+    textarea{min-height:80px;resize:vertical}
+    .row{display:flex;gap:8px;align-items:center}
+    .btn{padding:10px 14px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(2,6,23,0.06);color:var(--accent)}
+    .btn.warn{background:linear-gradient(90deg,#f59e0b,#d97706)}
+    .hint{color:var(--muted);font-size:13px}
+
+    /* Right column: appointments list */
+    .list{display:flex;flex-direction:column;gap:10px}
+    .appt{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid rgba(2,6,23,0.04)}
+    .left{display:flex;gap:12px;align-items:center}
+    .avatar{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#eef2ff,#e0f2fe);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent-2);font-family:var(--mono)}
+    .info{display:flex;flex-direction:column}
+    .name{font-weight:700}
+    .meta{color:var(--muted);font-size:13px}
+    .actions{display:flex;gap:8px;align-items:center}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .search{display:flex;gap:8px;align-items:center}
+    .search input{padding:8px 10px;border-radius:8px;border:1px solid #e6eef8;background:#fff}
+
+    .empty{color:var(--muted);text-align:center;padding:18px;border-radius:8px;background:var(--glass)}
+
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:flex;align-items:center;justify-content:center;z-index:999}
+    .modal{width:520px;background:var(--card);border-radius:12px;padding:16px;box-shadow:var(--shadow);border:1px solid rgba(2,6,23,0.06)}
+    .modal h3{margin:0 0 10px 0}
+    .modal .row{margin-top:8px}
+
+    /* toast */
+    .toasts{position:fixed;right:20px;bottom:20px;display:grid;gap:8px;z-index:9999}
+    .toast{background:#0f172a;color:white;padding:10px 14px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2)}
+    .toast.success{background:linear-gradient(90deg,var(--success),#059669)}
+    .toast.info{background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+    .toast.warn{background:linear-gradient(90deg,#f97316,#f43f5e)}
+
+    /* responsive */
+    @media (max-width:980px){
+      .wrap{grid-template-columns:1fr; padding:12px}
+      .modal{width:92%}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" role="application" aria-label="Agenda médica">
+    <header>
+      <div class="brand">
+        <div class="logo">AM</div>
+        <div>
+          <h1>Agenda Médica</h1>
+          <p class="lead">Programa, consulta y administra citas con facilidad</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="search" role="search" aria-label="Buscar citas">
+          <input id="search-input" type="text" placeholder="Buscar por paciente, doctor o nota..." />
+          <button class="btn ghost" id="btn-search">Buscar</button>
+        </div>
+        <button class="btn ghost" id="btn-export">Exportar CSV</button>
+        <button class="btn ghost" id="btn-clear" title="Eliminar todas las citas">Limpiar</button>
+      </div>
+    </header>
+
+    <!-- Left: form -->
+    <main class="panel" aria-labelledby="form-title">
+      <section class="section" id="form-title">
+        <h2>Programar cita</h2>
+        <form id="form" onsubmit="return false;">
+          <div class="grid2">
+            <div>
+              <label for="patient-name">Nombre del paciente</label>
+              <input id="patient-name" type="text" placeholder="Ej: Ana Gómez" required />
+            </div>
+            <div>
+              <label for="patient-id">Documento</label>
+              <input id="patient-id" type="text" placeholder="Ej: 12345678" />
+            </div>
+          </div>
+
+          <div class="grid2" style="margin-top:10px">
+            <div>
+              <label for="doctor-select">Doctor / Especialidad</label>
+              <select id="doctor-select" required>
+                <!-- populated by JS -->
+              </select>
+            </div>
+            <div>
+              <label for="date">Fecha</label>
+              <input id="date" type="date" required />
+            </div>
+          </div>
+
+          <div class="grid2" style="margin-top:10px">
+            <div>
+              <label for="time">Hora</label>
+              <input id="time" type="time" required />
+            </div>
+            <div>
+              <label for="duration">Duración (min)</label>
+              <select id="duration">
+                <option value="15">15</option>
+                <option value="30" selected>30</option>
+                <option value="45">45</option>
+                <option value="60">60</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <label for="notes">Motivo / Observaciones</label>
+            <textarea id="notes" placeholder="Síntomas, indicaciones previas, etc."></textarea>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+            <button class="btn" id="btn-schedule">Programar cita</button>
+            <button class="btn ghost" id="btn-quick" title="Programación rápida">Programación rápida</button>
+            <div class="hint" style="margin-left:auto">Citas guardadas en tu navegador</div>
+          </div>
+        </form>
+      </section>
+
+      <section class="section">
+        <h2>Filtros</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select id="filter-doctor">
+            <option value="">Todos los doctores</option>
+          </select>
+          <select id="filter-status">
+            <option value="">Todos los estados</option>
+            <option value="scheduled">Programada</option>
+            <option value="completed">Completada</option>
+            <option value="cancelled">Cancelada</option>
+          </select>
+          <button class="btn ghost" id="btn-apply-filters">Aplicar</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right: appointments list -->
+    <aside class="panel" aria-labelledby="list-title">
+      <section>
+        <h2 id="list-title">Próximas citas</h2>
+        <div id="appointments" class="list" aria-live="polite">
+          <!-- citas renderizadas aquí -->
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn" id="btn-today">Hoy</button>
+          <button class="btn ghost" id="btn-week">Esta semana</button>
+          <button class="btn ghost" id="btn-all">Todas</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Modal (oculto por defecto) -->
+  <div id="modal-root" aria-hidden="true"></div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    /*************************************************************************
+     * Agenda Médica — JavaScript completo
+     * - Interfaz profesional y responsiva
+     * - Persistencia en localStorage
+     * - Validaciones, detección de conflictos, búsqueda, filtros y export CSV
+     *************************************************************************/
+
+    // Datos iniciales (doctores de ejemplo)
+    const DOCTORS = [
+      { id: 'd1', name: 'Dr. Carlos Méndez', specialty: 'Medicina General' },
+      { id: 'd2', name: 'Dra. Laura Ríos', specialty: 'Pediatría' },
+      { id: 'd3', name: 'Dr. Andrés López', specialty: 'Cardiología' },
+      { id: 'd4', name: 'Dra. Marta Ruiz', specialty: 'Ginecología' }
+    ];
+
+    // Estado
+    let appointments = []; // array de objetos {id, patientName, patientId, doctorId, dateISO, time, duration, notes, status}
+    const LS_KEY = 'agenda_medica_v1';
+
+    // Helpers DOM
+    const $ = id => document.getElementById(id);
+    const toastHost = $('toasts');
+
+    function toast(msg, type = 'info') {
+      const el = document.createElement('div');
+      el.className = 'toast ' + (type === 'success' ? 'success' : type === 'warn' ? 'warn' : 'info');
+      el.textContent = msg;
+      toastHost.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function save() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(appointments)); } catch(e){}
+    }
+    function load() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (raw) appointments = JSON.parse(raw);
+      } catch(e){ appointments = []; }
+    }
+
+    function uid() { return 'a' + Math.random().toString(36).slice(2,9); }
+
+    function formatDateISO(dateISO) {
+      const d = new Date(dateISO);
+      return d.toLocaleDateString();
+    }
+    function formatTime(timeStr) {
+      // timeStr like "14:30"
+      return timeStr;
+    }
+    function formatDateTime(dateISO, time) {
+      const d = new Date(dateISO + 'T' + time);
+      return d.toLocaleString();
+    }
+
+    // Inicialización UI
+    function populateDoctors() {
+      const sel = $('doctor-select');
+      const filter = $('filter-doctor');
+      sel.innerHTML = '';
+      filter.innerHTML = '<option value="">Todos los doctores</option>';
+      DOCTORS.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = `${d.name} — ${d.specialty}`;
+        sel.appendChild(opt);
+
+        const opt2 = opt.cloneNode(true);
+        filter.appendChild(opt2);
+      });
+    }
+
+    // Validación y detección de conflictos
+    function hasConflict(doctorId, dateISO, time, duration, excludeId = null) {
+      // Convertir a milisegundos
+      const start = new Date(dateISO + 'T' + time).getTime();
+      const end = start + duration * 60000;
+      return appointments.some(ap => {
+        if (ap.doctorId !== doctorId) return false;
+        if (ap.status === 'cancelled') return false;
+        if (excludeId && ap.id === excludeId) return false;
+        const apStart = new Date(ap.dateISO + 'T' + ap.time).getTime();
+        const apEnd = apStart + ap.duration * 60000;
+        // overlap check
+        return (start < apEnd && end > apStart);
+      });
+    }
+
+    // CRUD citas
+    function scheduleAppointment(data) {
+      const id = uid();
+      const ap = {
+        id,
+        patientName: data.patientName,
+        patientId: data.patientId || '',
+        doctorId: data.doctorId,
+        dateISO: data.dateISO,
+        time: data.time,
+        duration: Number(data.duration),
+        notes: data.notes || '',
+        status: 'scheduled',
+        createdAt: new Date().toISOString()
+      };
+      appointments.push(ap);
+      save();
+      renderAppointments();
+      toast('Cita programada', 'success');
+      return ap;
+    }
+
+    function cancelAppointment(id) {
+      const ap = appointments.find(a => a.id === id);
+      if (!ap) return;
+      ap.status = 'cancelled';
+      save();
+      renderAppointments();
+      toast('Cita cancelada', 'warn');
+    }
+
+    function completeAppointment(id) {
+      const ap = appointments.find(a => a.id === id);
+      if (!ap) return;
+      ap.status = 'completed';
+      save();
+      renderAppointments();
+      toast('Cita marcada como completada', 'success');
+    }
+
+    function deleteAll() {
+      if (!confirm('¿Eliminar todas las citas? Esta acción no se puede deshacer.')) return;
+      appointments = [];
+      save();
+      renderAppointments();
+      toast('Todas las citas eliminadas', 'info');
+    }
+
+    // Render lista
+    function renderAppointments(filter = {}) {
+      const container = $('appointments');
+      container.innerHTML = '';
+      const search = $('search-input').value.trim().toLowerCase();
+      const filterDoctor = $('filter-doctor').value;
+      const filterStatus = $('filter-status').value;
+
+      let list = appointments.slice().sort((a,b) => {
+        const ta = new Date(a.dateISO + 'T' + a.time).getTime();
+        const tb = new Date(b.dateISO + 'T' + b.time).getTime();
+        return ta - tb;
+      });
+
+      if (filter === 'today') {
+        const today = new Date().toISOString().slice(0,10);
+        list = list.filter(a => a.dateISO === today);
+      } else if (filter === 'week') {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const end = new Date(start.getTime() + 7*24*60*60*1000);
+        list = list.filter(a => {
+          const d = new Date(a.dateISO);
+          return d >= start && d < end;
+        });
+      }
+
+      list = list.filter(a => {
+        if (filterDoctor && a.doctorId !== filterDoctor) return false;
+        if (filterStatus && a.status !== filterStatus) return false;
+        if (!search) return true;
+        const doc = DOCTORS.find(d => d.id === a.doctorId);
+        return (
+          a.patientName.toLowerCase().includes(search) ||
+          a.patientId.toLowerCase().includes(search) ||
+          (doc && doc.name.toLowerCase().includes(search)) ||
+          a.notes.toLowerCase().includes(search)
+        );
+      });
+
+      if (list.length === 0) {
+        container.innerHTML = '<div class="empty">No hay citas que mostrar.</div>';
+        return;
+      }
+
+      list.forEach(a => {
+        const doc = DOCTORS.find(d => d.id === a.doctorId);
+        const el = document.createElement('div');
+        el.className = 'appt';
+        el.innerHTML = `
+          <div class="left">
+            <div class="avatar">${(a.patientName || 'P').split(' ').map(s=>s[0]).slice(0,2).join('')}</div>
+            <div class="info">
+              <div class="name">${a.patientName} <span style="font-weight:600;color:var(--muted)">(${a.patientId || '—'})</span></div>
+              <div class="meta">${doc ? doc.name + ' • ' + doc.specialty : '—'} • ${formatDateISO(a.dateISO)} ${formatTime(a.time)} • ${a.duration} min</div>
+              <div class="meta" style="margin-top:6px;color:var(--muted)">${a.notes || ''}</div>
+            </div>
+          </div>
+          <div class="actions">
+            ${a.status === 'scheduled' ? `<button class="btn ghost" data-action="complete" data-id="${a.id}">Completar</button>
+            <button class="btn ghost" data-action="cancel" data-id="${a.id}">Cancelar</button>` : ''}
+            <button class="btn ghost" data-action="details" data-id="${a.id}">Detalles</button>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    // Export CSV
+    function exportCSV() {
+      if (appointments.length === 0) { toast('No hay citas para exportar', 'info'); return; }
+      const header = ['ID','Paciente','Documento','Doctor','Especialidad','Fecha','Hora','Duración','Estado','Notas','Creado'];
+      const rows = appointments.map(a => {
+        const doc = DOCTORS.find(d => d.id === a.doctorId) || {};
+        return [
+          a.id,
+          a.patientName,
+          a.patientId,
+          doc.name || '',
+          doc.specialty || '',
+          a.dateISO,
+          a.time,
+          a.duration,
+          a.status,
+          (a.notes || '').replace(/\n/g,' '),
+          a.createdAt
+        ];
+      });
+      const csv = [header, ...rows].map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+      // Crear enlace de descarga
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `citas_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast('CSV generado', 'success');
+    }
+
+    // Modal detalles
+    function showModal(title, contentHtml) {
+      const root = $('modal-root');
+      root.innerHTML = `
+        <div class="modal-backdrop" role="dialog" aria-modal="true">
+          <div class="modal" role="document">
+            <h3>${title}</h3>
+            <div>${contentHtml}</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+              <button class="btn ghost" id="modal-close">Cerrar</button>
+            </div>
+          </div>
+        </div>
+      `;
+      root.setAttribute('aria-hidden','false');
+      $('modal-close').addEventListener('click', () => {
+        root.innerHTML = '';
+        root.setAttribute('aria-hidden','true');
+      });
+    }
+
+    // Eventos y wiring
+    document.addEventListener('DOMContentLoaded', () => {
+      // load data
+      load();
+      populateDoctors();
+      renderAppointments();
+
+      // set default date to today
+      $('date').value = new Date().toISOString().slice(0,10);
+
+      // schedule
+      $('btn-schedule').addEventListener('click', () => {
+        const patientName = $('patient-name').value.trim();
+        const patientId = $('patient-id').value.trim();
+        const doctorId = $('doctor-select').value;
+        const dateISO = $('date').value;
+        const time = $('time').value;
+        const duration = $('duration').value;
+        const notes = $('notes').value.trim();
+
+        if (!patientName) { toast('Ingrese el nombre del paciente', 'warn'); return; }
+        if (!doctorId) { toast('Seleccione un doctor', 'warn'); return; }
+        if (!dateISO || !time) { toast('Seleccione fecha y hora', 'warn'); return; }
+
+        if (hasConflict(doctorId, dateISO, time, Number(duration))) {
+          if (!confirm('Existe un conflicto con otra cita del mismo doctor. ¿Desea programar de todos modos?')) return;
+        }
+
+        scheduleAppointment({ patientName, patientId, doctorId, dateISO, time, duration, notes });
+
+        // clear form (optional)
+        $('patient-name').value = '';
+        $('patient-id').value = '';
+        $('notes').value = '';
+      });
+
+      // quick schedule: next available 30 min slot today for first doctor
+      $('btn-quick').addEventListener('click', () => {
+        const doc = DOCTORS[0];
+        const today = new Date();
+        const dateISO = today.toISOString().slice(0,10);
+        // find next hour slot
+        let hour = today.getHours() + 1;
+        if (hour < 8) hour = 8;
+        if (hour > 17) hour = 9;
+        const time = String(hour).padStart(2,'0') + ':00';
+        if (hasConflict(doc.id, dateISO, time, 30)) {
+          toast('No hay slots rápidos disponibles para hoy', 'warn');
+          return;
+        }
+        scheduleAppointment({ patientName: 'Paciente Rápido', patientId: '', doctorId: doc.id, dateISO, time, duration:30, notes: 'Programación rápida' });
+      });
+
+      // search
+      $('btn-search').addEventListener('click', () => renderAppointments());
+      $('search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') renderAppointments(); });
+
+      // filters
+      $('btn-apply-filters').addEventListener('click', () => renderAppointments());
+      $('filter-status').addEventListener('change', () => renderAppointments());
+      $('filter-doctor').addEventListener('change', () => renderAppointments());
+
+      // quick views
+      $('btn-today').addEventListener('click', () => renderAppointments('today'));
+      $('btn-week').addEventListener('click', () => renderAppointments('week'));
+      $('btn-all').addEventListener('click', () => renderAppointments());
+
+      // export & clear
+      $('btn-export').addEventListener('click', exportCSV);
+      $('btn-clear').addEventListener('click', deleteAll);
+
+      // delegation for appointment actions
+      $('appointments').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (!action || !id) return;
+        if (action === 'cancel') {
+          if (confirm('¿Cancelar esta cita?')) cancelAppointment(id);
+        } else if (action === 'complete') {
+          completeAppointment(id);
+        } else if (action === 'details') {
+          const ap = appointments.find(a => a.id === id);
+          if (!ap) return;
+          const doc = DOCTORS.find(d => d.id === ap.doctorId) || {};
+          const html = `
+            <div style="display:grid;gap:6px">
+              <div><strong>Paciente:</strong> ${ap.patientName} (${ap.patientId || '—'})</div>
+              <div><strong>Doctor:</strong> ${doc.name || '—'} — ${doc.specialty || '—'}</div>
+              <div><strong>Fecha y hora:</strong> ${formatDateTime(ap.dateISO, ap.time)}</div>
+              <div><strong>Duración:</strong> ${ap.duration} min</div>
+              <div><strong>Estado:</strong> ${ap.status}</div>
+              <div><strong>Notas:</strong> ${ap.notes || '—'}</div>
+              <div><strong>Creada:</strong> ${new Date(ap.createdAt).toLocaleString()}</div>
+            </div>
+          `;
+          showModal('Detalles de la cita', html);
+        }
+      });
+
+      // keyboard shortcut: Ctrl+N -> quick schedule
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          $('btn-quick').click();
+        }
+      });
+    });
+
+    // Expose functions requested by original HTML (compatibility)
+    function programarCita() {
+      // open modal-like quick form: focus patient name
+      $('patient-name').focus();
+      toast('Rellena el formulario y presiona "Programar cita"', 'info');
+    }
+    function verCitas() {
+      renderAppointments();
+      toast('Mostrando citas', 'info');
+    }
+    function cancelarCita() {
+      // open a small prompt to cancel by ID or patient name
+      const q = prompt('Ingrese ID de cita o nombre del paciente para cancelar:');
+      if (!q) return;
+      const byId = appointments.find(a => a.id === q.trim());
+      if (byId) {
+        if (confirm(`Cancelar cita de ${byId.patientName} (${byId.id})?`)) cancelAppointment(byId.id);
+        return;
+      }
+      // search by patient name
+      const matches = appointments.filter(a => a.patientName.toLowerCase().includes(q.trim().toLowerCase()) && a.status === 'scheduled');
+      if (matches.length === 0) { alert('No se encontraron citas programadas con ese criterio.'); return; }
+      if (matches.length === 1) {
+        if (confirm(`Cancelar cita de ${matches[0].patientName} el ${formatDateISO(matches[0].dateISO)} ${matches[0].time}?`)) cancelAppointment(matches[0].id);
+        return;
+      }
+      // multiple matches: list and ask
+      const list = matches.map((m,i) => `${i+1}. ${m.patientName} — ${formatDateISO(m.dateISO)} ${m.time} (ID: ${m.id})`).join('\n');
+      const sel = prompt(`Se encontraron varias coincidencias:\n\n${list}\n\nIngrese el número de la cita a cancelar:`);
+      const idx = Number(sel) - 1;
+      if (!Number.isFinite(idx) || idx < 0 || idx >= matches.length) { alert('Selección inválida'); return; }
+      if (confirm(`Cancelar ${matches[idx].patientName} — ${formatDateISO(matches[idx].dateISO)} ${matches[idx].time}?`)) cancelAppointment(matches[idx].id);
+    }
+
+    // cargar estado al inicio
+    load();
+    populateDoctors();
+    renderAppointments();
+  </script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cajero Automático — Demo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #0b1220;
+      --muted: #94a3b8;
+      --text: #e5e7eb;
+      --primary: #3b82f6;
+      --primary-2: #1d4ed8;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --border: #1f2937;
+      --glass: rgba(255,255,255,0.02);
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html,body { height:100%; margin:0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background: linear-gradient(120deg,#071026 0%, #071a2a 60%); color:var(--text); -webkit-font-smoothing:antialiased; }
+    .wrap { max-width:1000px; margin:28px auto; padding:20px; display:grid; grid-template-columns: 1fr 380px; gap:20px; align-items:start; }
+    header { grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .brand { display:flex; gap:12px; align-items:center; }
+    .logo { width:56px; height:56px; border-radius:12px; background:linear-gradient(135deg,var(--primary),var(--primary-2)); display:flex; align-items:center; justify-content:center; font-weight:800; color:#021; box-shadow:0 8px 30px rgba(2,6,23,0.6); }
+    h1 { margin:0; font-size:20px; }
+    p.lead { margin:0; color:var(--muted); font-size:13px; }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px; padding:16px; border:1px solid rgba(255,255,255,0.03);
+      box-shadow: 0 12px 40px rgba(2,6,23,0.6);
+    }
+
+    /* Left column (main) */
+    .main-grid { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+    .section-title { margin:0 0 10px 0; font-size:16px; color:#cfefff; font-weight:700; }
+
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    input[type="text"], input[type="password"], input[type="number"] {
+      width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); background:#071226; color:var(--text); outline:none;
+    }
+    input:focus { box-shadow:0 0 0 4px rgba(59,130,246,0.08); border-color:var(--primary); }
+
+    .controls { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+    button { padding:10px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); background:linear-gradient(180deg,#0b1220,#071226); color:var(--text); cursor:pointer; transition:transform .12s ease; }
+    button:hover { transform:translateY(-2px); }
+    .btn-primary { background:linear-gradient(90deg,var(--primary),var(--primary-2)); color:#021; font-weight:700; border-color:rgba(59,130,246,0.25); }
+    .btn-success { background:linear-gradient(90deg,var(--success),#059669); color:#021; font-weight:700; border-color:rgba(34,197,94,0.18); }
+    .btn-danger { background:linear-gradient(90deg,var(--danger),#b91c1c); color:#021; font-weight:700; border-color:rgba(239,68,68,0.18); }
+    .muted { color:var(--muted); font-size:13px; }
+
+    /* Right column (panel) */
+    .panel { display:flex; flex-direction:column; gap:12px; }
+    .output { background:#071226; border-radius:10px; padding:14px; min-height:220px; border:1px dashed rgba(255,255,255,0.03); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Courier New", monospace; white-space:pre-wrap; color:var(--muted); }
+    .pill { display:inline-flex; gap:8px; align-items:center; padding:6px 10px; border-radius:999px; background:#071226; border:1px solid rgba(255,255,255,0.03); color:var(--muted); font-size:13px; }
+
+    .accounts-list { display:grid; gap:8px; max-height:260px; overflow:auto; padding-right:6px; }
+
+    /* Toasts */
+    .toasts { position:fixed; right:20px; bottom:20px; display:grid; gap:8px; z-index:9999; }
+    .toast { padding:10px 12px; border-radius:10px; color:#021; font-weight:700; box-shadow:0 10px 30px rgba(2,6,23,0.6); }
+    .toast.info { background:linear-gradient(90deg,var(--primary),var(--primary-2)); color:#fff; }
+    .toast.success { background:linear-gradient(90deg,var(--success),#059669); color:#fff; }
+    .toast.warn { background:linear-gradient(90deg,#f59e0b,#d97706); color:#021; }
+
+    footer { grid-column:1/-1; color:var(--muted); font-size:13px; text-align:center; margin-top:8px; }
+
+    @media (max-width:980px) {
+      .wrap { padding:12px; }
+      .wrap { grid-template-columns: 1fr; }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" role="application" aria-label="Cajero Automático">
+    <header>
+      <div class="brand">
+        <div class="logo">CA</div>
+        <div>
+          <h1>Cajero Automático</h1>
+          <p class="lead">Interfaz de demostración — operaciones básicas</p>
+        </div>
+      </div>
+
+      <div class="pill" aria-hidden="true">
+        <span id="pill-sesion">Sin sesión</span>
+        <span id="usuario-label">—</span>
+      </div>
+    </header>
+
+    <!-- Main form area -->
+    <main class="card">
+      <div class="main-grid">
+        <div>
+          <h3 class="section-title">Acceso</h3>
+          <div style="display:grid;gap:10px">
+            <div>
+              <label for="input-cedula">Cédula</label>
+              <input id="input-cedula" type="text" placeholder="Ej: 123" inputmode="numeric" autocomplete="username" />
+            </div>
+            <div>
+              <label for="input-pin">PIN</label>
+              <input id="input-pin" type="password" maxlength="4" placeholder="Ej: 1111" inputmode="numeric" autocomplete="current-password" />
+            </div>
+
+            <div class="controls">
+              <button id="btn-login" class="btn btn-primary">Iniciar sesión</button>
+              <button id="btn-logout" class="btn btn-danger" disabled>Cerrar sesión</button>
+              <div class="muted" style="align-self:center">Prueba: 123/1111 • 456/2222 • 789/3333</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="section-title">Operaciones</h3>
+          <div style="display:grid;gap:10px">
+            <div>
+              <label for="input-monto">Monto</label>
+              <input id="input-monto" type="number" step="1000" placeholder="Ej: 50000" />
+              <div class="muted" style="margin-top:6px">Retiro: múltiplos de 50,000</div>
+            </div>
+            <div>
+              <label for="input-destino">Cédula destino (transferir)</label>
+              <input id="input-destino" type="text" placeholder="Ej: 456" inputmode="numeric" />
+            </div>
+
+            <div class="controls">
+              <button id="btn-retirar" class="btn btn-success" disabled>Retirar</button>
+              <button id="btn-depositar" class="btn" disabled>Depositar</button>
+              <button id="btn-transferir" class="btn" disabled>Transferir</button>
+              <button id="btn-saldo" class="btn" disabled>Consultar saldo</button>
+              <button id="btn-ver" class="btn btn-primary">Ver cuentas</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right panel -->
+    <aside class="card panel">
+      <h3 class="section-title">Salida</h3>
+      <div id="salida" class="output">Bienvenido. Inicia sesión para comenzar.</div>
+
+      <div style="margin-top:8px">
+        <h4 style="margin:0 0 8px 0;color:#cfefff">Cuentas</h4>
+        <div id="accounts" class="accounts-list muted">Presiona "Ver cuentas" para listar.</div>
+      </div>
+    </aside>
+
+    <footer>Simulador educativo — sin conexión a banco real</footer>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const cuentas = [
+        { cedula: "123", pin: "1111", saldo: 500000 },
+        { cedula: "456", pin: "2222", saldo: 300000 },
+        { cedula: "789", pin: "3333", saldo: 1000000 }
+      ];
+
+      let usuarioActual = null;
+      let seqToast = 0;
+
+      const $ = id => document.getElementById(id);
+
+      function inputVal(id) {
+        const el = $(id);
+        return el ? (el.value || "").trim() : "";
+      }
+      function setDisabled(id, disabled) {
+        const el = $(id);
+        if (el) el.disabled = !!disabled;
+      }
+      function setText(id, text) {
+        const el = $(id);
+        if (el) el.textContent = text;
+      }
+
+      function showToast(message, kind = "info") {
+        const host = $("toasts");
+        if (!host) return;
+        const el = document.createElement("div");
+        el.className = "toast " + (kind === "success" ? "success" : kind === "warn" ? "warn" : "info");
+        el.textContent = message;
+        el.dataset.tid = String(++seqToast);
+        host.appendChild(el);
+        setTimeout(() => {
+          el.remove();
+        }, 3000);
+      }
+
+      function renderSalida(lines) {
+        const host = $("salida");
+        if (!host) return;
+        if (Array.isArray(lines)) host.textContent = lines.join("\n");
+        else host.textContent = lines;
+      }
+
+      function renderAccounts() {
+        const host = $("accounts");
+        if (!host) return;
+        host.innerHTML = "";
+        cuentas.forEach(c => {
+          const el = document.createElement("div");
+          el.style.padding = "8px";
+          el.style.borderRadius = "8px";
+          el.style.border = "1px solid rgba(255,255,255,0.02)";
+          el.style.background = "linear-gradient(180deg, rgba(255,255,255,0.01), transparent)";
+          el.textContent = `Cédula: ${c.cedula} • Saldo: $${c.saldo.toLocaleString('es-CO')}`;
+          host.appendChild(el);
+        });
+      }
+
+      function actualizarUISesion(activa) {
+        setText("pill-sesion", activa ? "Sesión activa" : "Sin sesión");
+        setText("usuario-label", activa && usuarioActual ? `Usuario: ${usuarioActual.cedula}` : "—");
+        setDisabled("btn-logout", !activa);
+        ["btn-retirar", "btn-depositar", "btn-transferir", "btn-saldo"].forEach(id => setDisabled(id, !activa));
+      }
+
+      function login() {
+        if (usuarioActual) {
+          showToast("Ya hay una sesión activa", "info");
+          renderSalida([`Sesión activa: ${usuarioActual.cedula}`, `Saldo: $${usuarioActual.saldo.toLocaleString('es-CO')}`]);
+          return;
+        }
+        const cedula = inputVal("input-cedula");
+        const pin = inputVal("input-pin");
+        if (!cedula || !pin) {
+          showToast("Ingresa cédula y PIN", "warn");
+          renderSalida("Error: cédula o PIN vacíos.");
+          return;
+        }
+        const cuenta = cuentas.find(c => c.cedula === cedula && c.pin === pin) || null;
+        if (!cuenta) {
+          showToast("Cédula o PIN incorrectos", "warn");
+          renderSalida("Credenciales inválidas.");
+          return;
+        }
+        usuarioActual = cuenta;
+        actualizarUISesion(true);
+        showToast(`Has iniciado sesión como ${cedula}`, "success");
+        renderSalida([`Bienvenido, ${cedula}.`, `Este es su saldo: $${usuarioActual.saldo.toLocaleString('es-CO')}`]);
+      }
+
+      function logout() {
+        if (!usuarioActual) {
+          showToast("No hay sesión activa", "info");
+          return;
+        }
+        usuarioActual = null;
+        actualizarUISesion(false);
+        showToast("Sesión cerrada", "info");
+        renderSalida("Sesión cerrada.");
+      }
+
+      function retirarDinero() {
+        if (!usuarioActual) { showToast("Inicia sesión primero", "warn"); return; }
+        const monto = Number(inputVal("input-monto"));
+        if (!Number.isFinite(monto) || monto <= 0) { showToast("Monto inválido", "warn"); renderSalida("Monto inválido."); return; }
+        if (monto % 50000 !== 0) { showToast("Retiro en múltiplos de 50,000", "warn"); renderSalida("El monto debe ser múltiplo de 50,000."); return; }
+        if (usuarioActual.saldo < monto) { showToast("Fondos insuficientes", "warn"); renderSalida("Fondos insuficientes."); return; }
+        usuarioActual.saldo -= monto;
+        showToast(`Retiraste $${monto.toLocaleString('es-CO')}`, "success");
+        renderSalida([`Retiro exitoso de $${monto.toLocaleString('es-CO')}.`, `Saldo actual: $${usuarioActual.saldo.toLocaleString('es-CO')}`]);
+      }
+
+      function depositarDinero() {
+        if (!usuarioActual) { showToast("Inicia sesión primero", "warn"); return; }
+        const monto = Number(inputVal("input-monto"));
+        if (!Number.isFinite(monto) || monto <= 0) { showToast("Monto inválido", "warn"); renderSalida("Monto inválido."); return; }
+        usuarioActual.saldo += monto;
+        showToast(`Depositaste $${monto.toLocaleString('es-CO')}`, "success");
+        renderSalida([`Depósito exitoso de $${monto.toLocaleString('es-CO')}.`, `Saldo actual: $${usuarioActual.saldo.toLocaleString('es-CO')}`]);
+      }
+
+      function transferirDinero() {
+        if (!usuarioActual) { showToast("Inicia sesión primero", "warn"); return; }
+        const destinoCedula = inputVal("input-destino");
+        const monto = Number(inputVal("input-monto"));
+        if (!destinoCedula) { showToast("Ingresa cédula destino", "warn"); renderSalida("Cédula destino vacía."); return; }
+        if (!Number.isFinite(monto) || monto <= 0) { showToast("Monto inválido", "warn"); renderSalida("Monto inválido."); return; }
+        const destino = cuentas.find(c => c.cedula === destinoCedula) || null;
+        if (!destino) { showToast("Cuenta destino no encontrada", "warn"); renderSalida("Cuenta de destino no encontrada."); return; }
+        if (usuarioActual.cedula === destinoCedula) { showToast("No puedes transferirte a tu misma cuenta", "info"); renderSalida("No puedes transferirte a tu misma cuenta."); return; }
+        if (usuarioActual.saldo < monto) { showToast("Fondos insuficientes", "warn"); renderSalida("Fondos insuficientes."); return; }
+        usuarioActual.saldo -= monto;
+        destino.saldo += monto;
+        showToast(`Transferencia $${monto.toLocaleString('es-CO')} a ${destinoCedula}`, "success");
+        renderSalida([`Transferencia de $${monto.toLocaleString('es-CO')} realizada a ${destinoCedula}.`, `Saldo actual: $${usuarioActual.saldo.toLocaleString('es-CO')}`]);
+      }
+
+      function consultarSaldo() {
+        if (!usuarioActual) { showToast("Inicia sesión primero", "warn"); return; }
+        showToast("Saldo consultado", "info");
+        renderSalida([`Este es su saldo: $${usuarioActual.saldo.toLocaleString('es-CO')}`]);
+      }
+
+      function verTodasCuentas() {
+        renderAccounts();
+        showToast("Listado de cuentas mostrado", "info");
+      }
+
+      // Event wiring
+      document.addEventListener("DOMContentLoaded", () => {
+        actualizarUISesion(false);
+        $("btn-login").addEventListener("click", login);
+        $("btn-logout").addEventListener("click", logout);
+        $("btn-retirar").addEventListener("click", retirarDinero);
+        $("btn-depositar").addEventListener("click", depositarDinero);
+        $("btn-transferir").addEventListener("click", transferirDinero);
+        $("btn-saldo").addEventListener("click", consultarSaldo);
+        $("btn-ver").addEventListener("click", verTodasCuentas);
+
+        // small UX: press Enter in PIN to login
+        $("input-pin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-login").click(); });
+        $("input-cedula").addEventListener("keydown", (e) => { if (e.key === "Enter") $("input-pin").focus(); });
+
+        // initial message
+        renderSalida("Bienvenido. Usa las credenciales de prueba para iniciar sesión.");
+      });
+    })();
+  </script>
+</body>
+</html>

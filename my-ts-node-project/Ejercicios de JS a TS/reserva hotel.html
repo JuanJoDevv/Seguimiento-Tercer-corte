@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reservas de Hotel — Panel Profesional</title>
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#0ea5e9;
+      --accent-2:#0369a1;
+      --success:#16a34a;
+      --danger:#ef4444;
+      --glass: rgba(2,6,23,0.03);
+      --radius:12px;
+      --shadow: 0 10px 30px rgba(2,6,23,0.06);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:var(--bg); color:#0f172a}
+    .wrap{max-width:1100px;margin:28px auto;padding:20px;display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+    header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:800}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    /* Left column: booking form & rooms */
+    .panel{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);border:1px solid rgba(2,6,23,0.04)}
+    .section{margin-bottom:14px}
+    .section h2{margin:0 0 12px 0;font-size:16px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], input[type="date"], input[type="time"], input[type="number"], select, textarea{
+      width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef8;background:#fff;outline:none;font-size:14px;
+    }
+    textarea{min-height:80px;resize:vertical}
+    .row{display:flex;gap:8px;align-items:center}
+    .btn{padding:10px 14px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(2,6,23,0.06);color:var(--accent)}
+    .btn.warn{background:linear-gradient(90deg,#f59e0b,#d97706)}
+    .hint{color:var(--muted);font-size:13px}
+
+    /* Rooms grid */
+    .rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .room{border-radius:10px;padding:12px;background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid rgba(2,6,23,0.04);display:flex;flex-direction:column;gap:8px}
+    .room .title{font-weight:800}
+    .room .price{color:var(--accent);font-weight:800}
+    .room .meta{color:var(--muted);font-size:13px}
+
+    /* Right column: reservations list */
+    .list{display:flex;flex-direction:column;gap:10px}
+    .res{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid rgba(2,6,23,0.04)}
+    .left{display:flex;gap:12px;align-items:center}
+    .avatar{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#eef2ff,#e0f2fe);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent-2);font-family:var(--mono)}
+    .info{display:flex;flex-direction:column}
+    .name{font-weight:700}
+    .meta{color:var(--muted);font-size:13px}
+    .actions{display:flex;gap:8px;align-items:center}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .search{display:flex;gap:8px;align-items:center}
+    .search input{padding:8px 10px;border-radius:8px;border:1px solid #e6eef8;background:#fff}
+
+    .empty{color:var(--muted);text-align:center;padding:18px;border-radius:8px;background:var(--glass)}
+
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:flex;align-items:center;justify-content:center;z-index:999}
+    .modal{width:520px;background:var(--card);border-radius:12px;padding:16px;box-shadow:var(--shadow);border:1px solid rgba(2,6,23,0.06)}
+    .modal h3{margin:0 0 10px 0}
+    .modal .row{margin-top:8px}
+
+    /* toast */
+    .toasts{position:fixed;right:20px;bottom:20px;display:grid;gap:8px;z-index:9999}
+    .toast{background:#0f172a;color:white;padding:10px 14px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.2)}
+    .toast.success{background:linear-gradient(90deg,var(--success),#059669)}
+    .toast.info{background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+    .toast.warn{background:linear-gradient(90deg,#f97316,#f43f5e)}
+
+    /* responsive */
+    @media (max-width:980px){
+      .wrap{grid-template-columns:1fr; padding:12px}
+      .modal{width:92%}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" role="application" aria-label="Reservas de Hotel">
+    <header>
+      <div class="brand">
+        <div class="logo">RH</div>
+        <div>
+          <h1>Reservas de Hotel</h1>
+          <p class="lead">Gestiona habitaciones, reservas y disponibilidad con facilidad</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="search" role="search" aria-label="Buscar reservas">
+          <input id="search-input" type="text" placeholder="Buscar por huésped, habitación o fecha..." />
+          <button class="btn ghost" id="btn-search">Buscar</button>
+        </div>
+        <button class="btn ghost" id="btn-export">Exportar CSV</button>
+        <button class="btn ghost" id="btn-clear">Limpiar</button>
+      </div>
+    </header>
+
+    <!-- Left: rooms and booking form -->
+    <main class="panel" aria-labelledby="rooms-title">
+      <section class="section" id="rooms-title">
+        <h2>Habitaciones disponibles</h2>
+        <div class="rooms" id="rooms"></div>
+      </section>
+
+      <section class="section">
+        <h2>Reservar habitación</h2>
+        <form id="form" onsubmit="return false;">
+          <div class="grid2">
+            <div>
+              <label for="guest-name">Nombre del huésped</label>
+              <input id="guest-name" type="text" placeholder="Ej: Juan Pérez" required />
+            </div>
+            <div>
+              <label for="guest-id">Documento</label>
+              <input id="guest-id" type="text" placeholder="Ej: 12345678" />
+            </div>
+          </div>
+
+          <div class="grid2" style="margin-top:10px">
+            <div>
+              <label for="room-select">Habitación</label>
+              <select id="room-select" required></select>
+            </div>
+            <div>
+              <label for="guests">Huéspedes</label>
+              <input id="guests" type="number" min="1" value="1" />
+            </div>
+          </div>
+
+          <div class="grid2" style="margin-top:10px">
+            <div>
+              <label for="checkin">Check-in</label>
+              <input id="checkin" type="date" required />
+            </div>
+            <div>
+              <label for="nights">Noches</label>
+              <select id="nights">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3" selected>3</option>
+                <option value="4">4</option>
+                <option value="7">7</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <label for="notes">Notas / Peticiones</label>
+            <textarea id="notes" placeholder="Ej: Cama adicional, llegada tarde..."></textarea>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+            <button class="btn" id="btn-book">Reservar</button>
+            <button class="btn ghost" id="btn-quick">Reserva rápida</button>
+            <div class="hint" style="margin-left:auto">Reservas guardadas en tu navegador</div>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <!-- Right: reservations list -->
+    <aside class="panel" aria-labelledby="list-title">
+      <section>
+        <h2 id="list-title">Reservas</h2>
+        <div id="reservations" class="list" aria-live="polite"></div>
+
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn" id="btn-today">Hoy</button>
+          <button class="btn ghost" id="btn-week">Esta semana</button>
+          <button class="btn ghost" id="btn-all">Todas</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="modal-root" aria-hidden="true"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    /*************************************************************************
+     * Reservas de Hotel — App completa en un solo archivo
+     * - Habitaciones de ejemplo
+     * - Reservas con verificación de disponibilidad
+     * - Persistencia en localStorage
+     * - Buscar, filtrar, exportar CSV, cancelar y editar reservas
+     *************************************************************************/
+
+    const ROOMS = [
+      { id: 'r101', name: 'Habitación Deluxe', capacity: 2, price: 180000, features: 'Cama king, vista al mar' },
+      { id: 'r102', name: 'Suite Familiar', capacity: 4, price: 300000, features: '2 habitaciones, sala' },
+      { id: 'r201', name: 'Estándar', capacity: 2, price: 120000, features: 'Cama queen' },
+      { id: 'r202', name: 'Individual', capacity: 1, price: 90000, features: 'Cama single' },
+      { id: 'r301', name: 'Junior Suite', capacity: 3, price: 220000, features: 'Sala pequeña, balcón' }
+    ];
+
+    let reservations = []; // {id, guestName, guestId, roomId, guests, checkinISO, nights, checkoutISO, notes, status, createdAt}
+    const LS_KEY = 'hotel_reservas_v1';
+
+    const $ = id => document.getElementById(id);
+    const toastHost = $('toasts');
+
+    function toast(msg, type = 'info') {
+      const el = document.createElement('div');
+      el.className = 'toast ' + (type === 'success' ? 'success' : type === 'warn' ? 'warn' : 'info');
+      el.textContent = msg;
+      toastHost.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function uid() { return 'b' + Math.random().toString(36).slice(2,9); }
+
+    function save() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(reservations)); } catch(e){}
+    }
+    function load() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (raw) reservations = JSON.parse(raw);
+      } catch(e){ reservations = []; }
+    }
+
+    function formatDateISO(dateISO) {
+      const d = new Date(dateISO);
+      return d.toLocaleDateString();
+    }
+
+    function addDays(dateISO, days) {
+      const d = new Date(dateISO);
+      d.setDate(d.getDate() + Number(days));
+      return d.toISOString().slice(0,10);
+    }
+
+    function renderRooms() {
+      const container = $('rooms');
+      container.innerHTML = '';
+      ROOMS.forEach(r => {
+        const el = document.createElement('div');
+        el.className = 'room';
+        el.innerHTML = `
+          <div class="title">${r.name}</div>
+          <div class="meta">${r.features}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+            <div class="price">$${new Intl.NumberFormat('es-CO').format(r.price)}</div>
+            <button class="btn ghost" data-action="select-room" data-id="${r.id}">Seleccionar</button>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+
+      // populate room-select
+      const sel = $('room-select');
+      sel.innerHTML = '';
+      ROOMS.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `${r.name} — $${new Intl.NumberFormat('es-CO').format(r.price)} — Cap: ${r.capacity}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function isAvailable(roomId, checkinISO, nights, excludeId = null) {
+      const start = new Date(checkinISO).getTime();
+      const end = new Date(addDays(checkinISO, nights)).getTime();
+      return !reservations.some(res => {
+        if (res.roomId !== roomId) return false;
+        if (res.status === 'cancelled') return false;
+        if (excludeId && res.id === excludeId) return false;
+        const rStart = new Date(res.checkinISO).getTime();
+        const rEnd = new Date(res.checkoutISO).getTime();
+        return (start < rEnd && end > rStart);
+      });
+    }
+
+    function scheduleReservation(data) {
+      const id = uid();
+      const checkinISO = data.checkinISO;
+      const nights = Number(data.nights);
+      const checkoutISO = addDays(checkinISO, nights);
+      const res = {
+        id,
+        guestName: data.guestName,
+        guestId: data.guestId || '',
+        roomId: data.roomId,
+        guests: Number(data.guests) || 1,
+        checkinISO,
+        nights,
+        checkoutISO,
+        notes: data.notes || '',
+        status: 'booked',
+        createdAt: new Date().toISOString()
+      };
+      reservations.push(res);
+      save();
+      renderReservations();
+      toast('Reserva creada', 'success');
+      return res;
+    }
+
+    function cancelReservation(id) {
+      const r = reservations.find(x => x.id === id);
+      if (!r) return;
+      r.status = 'cancelled';
+      save();
+      renderReservations();
+      toast('Reserva cancelada', 'warn');
+    }
+
+    function editReservation(id, updates) {
+      const r = reservations.find(x => x.id === id);
+      if (!r) return false;
+      Object.assign(r, updates);
+      r.checkoutISO = addDays(r.checkinISO, r.nights);
+      save();
+      renderReservations();
+      toast('Reserva actualizada', 'success');
+      return true;
+    }
+
+    function deleteAll() {
+      if (!confirm('¿Eliminar todas las reservas?')) return;
+      reservations = [];
+      save();
+      renderReservations();
+      toast('Reservas eliminadas', 'info');
+    }
+
+    function renderReservations(view = '') {
+      const container = $('reservations');
+      container.innerHTML = '';
+      const search = $('search-input').value.trim().toLowerCase();
+
+      let list = reservations.slice().sort((a,b) => new Date(a.checkinISO).getTime() - new Date(b.checkinISO).getTime());
+
+      if (view === 'today') {
+        const today = new Date().toISOString().slice(0,10);
+        list = list.filter(r => r.checkinISO === today);
+      } else if (view === 'week') {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const end = new Date(start.getTime() + 7*24*60*60*1000);
+        list = list.filter(r => {
+          const d = new Date(r.checkinISO);
+          return d >= start && d < end;
+        });
+      }
+
+      list = list.filter(r => {
+        if (!search) return true;
+        const room = ROOMS.find(x => x.id === r.roomId) || {};
+        return r.guestName.toLowerCase().includes(search) ||
+               r.guestId.toLowerCase().includes(search) ||
+               (room.name && room.name.toLowerCase().includes(search)) ||
+               r.checkinISO.includes(search);
+      });
+
+      if (list.length === 0) {
+        container.innerHTML = '<div class="empty">No hay reservas que mostrar.</div>';
+        return;
+      }
+
+      list.forEach(r => {
+        const room = ROOMS.find(x => x.id === r.roomId) || {};
+        const el = document.createElement('div');
+        el.className = 'res';
+        el.innerHTML = `
+          <div class="left">
+            <div class="avatar">${(r.guestName || 'H').split(' ').map(s=>s[0]).slice(0,2).join('')}</div>
+            <div class="info">
+              <div class="name">${r.guestName} <span style="font-weight:600;color:var(--muted)">(${r.guestId || '—'})</span></div>
+              <div class="meta">${room.name || '—'} • ${formatDateISO(r.checkinISO)} → ${formatDateISO(r.checkoutISO)} • ${r.guests} huésp.</div>
+              <div class="meta" style="margin-top:6px;color:var(--muted)">${r.notes || ''}</div>
+            </div>
+          </div>
+          <div class="actions">
+            ${r.status === 'booked' ? `<button class="btn ghost" data-action="edit" data-id="${r.id}">Editar</button>
+            <button class="btn ghost" data-action="cancel" data-id="${r.id}">Cancelar</button>` : ''}
+            <button class="btn ghost" data-action="details" data-id="${r.id}">Detalles</button>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    function exportCSV() {
+      if (reservations.length === 0) { toast('No hay reservas para exportar', 'info'); return; }
+      const header = ['ID','Huésped','Documento','Habitación','Checkin','Checkout','Noches','Huéspedes','Estado','Notas','Creada'];
+      const rows = reservations.map(r => {
+        const room = ROOMS.find(x => x.id === r.roomId) || {};
+        return [
+          r.id,
+          r.guestName,
+          r.guestId,
+          room.name || '',
+          r.checkinISO,
+          r.checkoutISO,
+          r.nights,
+          r.guests,
+          r.status,
+          (r.notes || '').replace(/\n/g,' '),
+          r.createdAt
+        ];
+      });
+      const csv = [header, ...rows].map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `reservas_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast('CSV generado', 'success');
+    }
+
+    function showModal(title, contentHtml) {
+      const root = $('modal-root');
+      root.innerHTML = `
+        <div class="modal-backdrop" role="dialog" aria-modal="true">
+          <div class="modal" role="document">
+            <h3>${title}</h3>
+            <div>${contentHtml}</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+              <button class="btn ghost" id="modal-close">Cerrar</button>
+            </div>
+          </div>
+        </div>
+      `;
+      root.setAttribute('aria-hidden','false');
+      $('modal-close').addEventListener('click', () => {
+        root.innerHTML = '';
+        root.setAttribute('aria-hidden','true');
+      });
+    }
+
+    // Compatibility function requested in original HTML
+    function simulacionHotel() {
+      // Focus form and show quick toast
+      $('guest-name').focus();
+      toast('Rellena el formulario para crear una reserva o usa "Reserva rápida".', 'info');
+    }
+
+    // Wiring events
+    document.addEventListener('DOMContentLoaded', () => {
+      load();
+      renderRooms();
+      renderReservations();
+
+      // default checkin today
+      $('checkin').value = new Date().toISOString().slice(0,10);
+
+      // booking
+      $('btn-book').addEventListener('click', () => {
+        const guestName = $('guest-name').value.trim();
+        const guestId = $('guest-id').value.trim();
+        const roomId = $('room-select').value;
+        const guests = Number($('guests').value) || 1;
+        const checkinISO = $('checkin').value;
+        const nights = Number($('nights').value);
+        const notes = $('notes').value.trim();
+
+        if (!guestName) { toast('Ingrese el nombre del huésped', 'warn'); return; }
+        if (!roomId) { toast('Seleccione una habitación', 'warn'); return; }
+        if (!checkinISO) { toast('Seleccione fecha de check-in', 'warn'); return; }
+
+        if (!isAvailable(roomId, checkinISO, nights)) {
+          if (!confirm('La habitación no está disponible en esas fechas. ¿Desea reservar de todos modos?')) return;
+        }
+
+        scheduleReservation({ guestName, guestId, roomId, guests, checkinISO, nights, notes });
+
+        // clear form
+        $('guest-name').value = '';
+        $('guest-id').value = '';
+        $('notes').value = '';
+      });
+
+      // quick reservation: next available for first room
+      $('btn-quick').addEventListener('click', () => {
+        const room = ROOMS[0];
+        const today = new Date();
+        const dateISO = today.toISOString().slice(0,10);
+        if (!isAvailable(room.id, dateISO, 1)) {
+          toast('No hay disponibilidad rápida hoy', 'warn');
+          return;
+        }
+        scheduleReservation({ guestName: 'Huésped Rápido', guestId: '', roomId: room.id, guests:1, checkinISO: dateISO, nights:1, notes:'Reserva rápida' });
+      });
+
+      // search & filters
+      $('btn-search').addEventListener('click', () => renderReservations());
+      $('search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') renderReservations(); });
+
+      $('btn-today').addEventListener('click', () => renderReservations('today'));
+      $('btn-week').addEventListener('click', () => renderReservations('week'));
+      $('btn-all').addEventListener('click', () => renderReservations());
+
+      // export & clear
+      $('btn-export').addEventListener('click', exportCSV);
+      $('btn-clear').addEventListener('click', deleteAll);
+
+      // room select via room card
+      $('rooms').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (action === 'select-room') {
+          $('room-select').value = id;
+          $('guest-name').focus();
+          toast('Habitación seleccionada', 'info');
+        }
+      });
+
+      // delegation for reservations actions
+      $('reservations').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (!action || !id) return;
+        if (action === 'cancel') {
+          if (confirm('¿Cancelar esta reserva?')) cancelReservation(id);
+        } else if (action === 'edit') {
+          const r = reservations.find(x => x.id === id);
+          if (!r) return;
+          const room = ROOMS.find(x => x.id === r.roomId) || {};
+          const html = `
+            <div style="display:grid;gap:8px">
+              <div><strong>Huésped:</strong> ${r.guestName} (${r.guestId || '—'})</div>
+              <div><strong>Habitación:</strong> ${room.name || '—'}</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+                <div>
+                  <label>Check-in</label>
+                  <input id="edit-checkin" type="date" value="${r.checkinISO}" />
+                </div>
+                <div>
+                  <label>Noches</label>
+                  <input id="edit-nights" type="number" min="1" value="${r.nights}" />
+                </div>
+              </div>
+              <div style="margin-top:8px">
+                <label>Notas</label>
+                <textarea id="edit-notes">${r.notes || ''}</textarea>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+                <button class="btn" id="modal-save">Guardar</button>
+                <button class="btn ghost" id="modal-cancel">Cancelar</button>
+              </div>
+            </div>
+          `;
+          showModal('Editar reserva', html);
+          // wait for modal to render then attach events
+          setTimeout(() => {
+            $('modal-save').addEventListener('click', () => {
+              const newCheckin = $('edit-checkin').value;
+              const newNights = Number($('edit-nights').value);
+              const newNotes = $('edit-notes').value.trim();
+              if (!newCheckin) { alert('Fecha inválida'); return; }
+              if (!isAvailable(r.roomId, newCheckin, newNights, r.id)) {
+                if (!confirm('Existe conflicto con otra reserva. ¿Guardar de todos modos?')) return;
+              }
+              editReservation(r.id, { checkinISO: newCheckin, nights: newNights, notes: newNotes });
+              $('modal-close').click();
+            });
+            $('modal-cancel').addEventListener('click', () => $('modal-close').click());
+          }, 50);
+        } else if (action === 'details') {
+          const r = reservations.find(x => x.id === id);
+          if (!r) return;
+          const room = ROOMS.find(x => x.id === r.roomId) || {};
+          const html = `
+            <div style="display:grid;gap:6px">
+              <div><strong>Huésped:</strong> ${r.guestName} (${r.guestId || '—'})</div>
+              <div><strong>Habitación:</strong> ${room.name || '—'} — ${room.features || ''}</div>
+              <div><strong>Check-in:</strong> ${formatDateISO(r.checkinISO)}</div>
+              <div><strong>Checkout:</strong> ${formatDateISO(r.checkoutISO)}</div>
+              <div><strong>Noches:</strong> ${r.nights}</div>
+              <div><strong>Huéspedes:</strong> ${r.guests}</div>
+              <div><strong>Notas:</strong> ${r.notes || '—'}</div>
+              <div><strong>Estado:</strong> ${r.status}</div>
+              <div><strong>Creada:</strong> ${new Date(r.createdAt).toLocaleString()}</div>
+            </div>
+          `;
+          showModal('Detalles de la reserva', html);
+        }
+      });
+
+      // keyboard shortcut: Ctrl+N -> quick reservation
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          $('btn-quick').click();
+        }
+      });
+    });
+
+    // Expose functions for original HTML compatibility
+    window.simulacionHotel = simulacionHotel;
+    window.programarReserva = () => $('guest-name').focus();
+
+    // initial load
+    load();
+    renderRooms();
+    renderReservations();
+  </script>
+</body>
+</html>

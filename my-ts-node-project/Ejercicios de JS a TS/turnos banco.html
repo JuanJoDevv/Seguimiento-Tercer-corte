@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sistema de Turnos - Banco</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#94a3b8;
+      --text:#e6eef8;
+      --accent:#06b6d4;
+      --accent-2:#0891b2;
+      --success:#16a34a;
+      --warn:#f59e0b;
+      --danger:#ef4444;
+      --radius:12px;
+      --shadow: 0 12px 40px rgba(2,6,23,0.6);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+      background: linear-gradient(180deg,#071226 0%, #071a2a 60%); color:var(--text);
+      padding:28px; -webkit-font-smoothing:antialiased;
+    }
+    .wrap{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+    header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:800;color:#012}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .panel{background:linear-gradient(180deg,#071226,#0b1220);border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.03);box-shadow:var(--shadow)}
+    .section{margin-bottom:14px}
+    .section h2{margin:0 0 12px 0;font-size:16px;color:#cfefff}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], select, input[type="number"]{
+      width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:#071226;color:var(--text);outline:none;
+    }
+    .bar{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{padding:10px 12px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#012;cursor:pointer;font-weight:700}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+    .btn.warn{background:linear-gradient(90deg,var(--warn),#d97706);color:#081018}
+    .muted{color:var(--muted);font-size:13px}
+
+    .queue{display:flex;flex-direction:column;gap:8px}
+    .ticket{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:linear-gradient(180deg,#071226,#081426);border:1px solid rgba(255,255,255,0.02)}
+    .ticket .left{display:flex;gap:12px;align-items:center}
+    .badge{width:64px;height:64px;border-radius:8px;background:linear-gradient(90deg,#e6f7fb,#d1f0ff);display:flex;align-items:center;justify-content:center;color:#012;font-weight:900;font-family:ui-monospace}
+    .info{display:flex;flex-direction:column}
+    .who{font-weight:800}
+    .what{color:var(--muted);font-size:13px}
+    .actions{display:flex;gap:8px;align-items:center}
+
+    .counters{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px}
+    .counter{padding:10px;border-radius:10px;background:linear-gradient(180deg,#071226,#0b1220);border:1px solid rgba(255,255,255,0.03);display:flex;flex-direction:column;gap:8px;align-items:center}
+    .counter .num{font-weight:900;font-family:ui-monospace;color:var(--accent-2);font-size:18px}
+    .counter .status{color:var(--muted);font-size:13px}
+
+    .output{background:#071226;padding:12px;border-radius:10px;border:1px dashed rgba(255,255,255,0.03);min-height:120px;white-space:pre-wrap;color:var(--muted)}
+
+    .toasts{position:fixed;right:20px;bottom:20px;display:grid;gap:8px;z-index:9999}
+    .toast{background:#071226;color:var(--text);padding:10px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+    .toast.success{border-color:rgba(34,197,94,0.2)}
+    .toast.info{border-color:rgba(6,182,212,0.15)}
+    .toast.warn{border-color:rgba(245,158,11,0.15)}
+
+    @media (max-width:980px){
+      .wrap{grid-template-columns:1fr;padding:12px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" role="application" aria-label="Sistema de turnos del banco">
+    <header>
+      <div class="brand">
+        <div class="logo">TB</div>
+        <div>
+          <h1>Sistema de Turnos del Banco</h1>
+          <p class="lead">Toma turno, llama clientes y administra ventanillas</p>
+        </div>
+      </div>
+
+      <div class="bar">
+        <button class="btn" id="btn-take">Tomar turno</button>
+        <button class="btn" id="btn-call">Llamar siguiente</button>
+        <button class="btn ghost" id="btn-show">Mostrar cola</button>
+        <button class="btn ghost" id="btn-reset">Reiniciar</button>
+      </div>
+    </header>
+
+    <!-- Left: cola y controles -->
+    <main class="panel" aria-labelledby="queue-title">
+      <section class="section" id="queue-title">
+        <h2>Cola de espera</h2>
+        <div class="muted">Turnos generados y pendientes</div>
+        <div id="queue" class="queue" style="margin-top:12px"></div>
+      </section>
+
+      <section class="section">
+        <h2>Ventanillas</h2>
+        <div class="muted">Agregar o seleccionar ventanilla para llamar</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="new-counter" type="text" placeholder="Etiqueta (ej: A1)" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:#071226;color:var(--text)" />
+          <button class="btn ghost" id="btn-add-counter">Agregar</button>
+        </div>
+        <div id="counters" class="counters"></div>
+      </section>
+
+      <section class="section">
+        <h2>Salida</h2>
+        <div id="salida" class="output">Aquí aparecerá la información y el historial.</div>
+      </section>
+    </main>
+
+    <!-- Right: historial y controles rápidos -->
+    <aside class="panel" aria-labelledby="history-title">
+      <section class="section" id="history-title">
+        <h2>Historial</h2>
+        <div id="history" class="queue" style="max-height:420px;overflow:auto"></div>
+      </section>
+
+      <section class="section">
+        <h2>Controles rápidos</h2>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn" id="btn-call-free">Llamar a ventanilla libre</button>
+          <button class="btn warn" id="btn-skip">Saltar cliente</button>
+          <button class="btn ghost" id="btn-mark-served">Marcar atendido</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    // Estado
+    let queue = []; // {id, code, createdAt}
+    let history = []; // served or skipped
+    let counters = []; // {id, label, currentTicket}
+    let seq = 0;
+    const LS_KEY = 'bank_turns_v1';
+
+    // DOM helpers
+    const $ = id => document.getElementById(id);
+    const toastHost = $('toasts');
+
+    function toast(msg, type='info') {
+      const el = document.createElement('div');
+      el.className = 'toast ' + (type === 'success' ? 'success' : type === 'warn' ? 'warn' : 'info');
+      el.textContent = msg;
+      toastHost.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function saveState() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify({queue, history, counters, seq})); } catch(e){}
+    }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        queue = p.queue || [];
+        history = p.history || [];
+        counters = p.counters || [];
+        seq = p.seq || 0;
+      } catch(e){ queue = []; history = []; counters = []; seq = 0; }
+    }
+
+    function uid() { return 't' + Math.random().toString(36).slice(2,9); }
+    function genCode() { seq++; return 'T' + String(seq).padStart(3,'0'); }
+
+    // Renderers
+    function renderQueue() {
+      const host = $('queue');
+      host.innerHTML = '';
+      if (queue.length === 0) {
+        host.innerHTML = '<div class="muted">No hay turnos en espera.</div>';
+        return;
+      }
+      queue.forEach(t => {
+        const el = document.createElement('div');
+        el.className = 'ticket';
+        el.innerHTML = `
+          <div class="left">
+            <div class="badge">${t.code}</div>
+            <div class="info">
+              <div class="who">Turno ${t.code}</div>
+              <div class="what">Generado: ${new Date(t.createdAt).toLocaleTimeString()}</div>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn ghost" data-action="assign" data-id="${t.id}">Asignar</button>
+            <button class="btn ghost" data-action="remove" data-id="${t.id}">Eliminar</button>
+          </div>
+        `;
+        host.appendChild(el);
+      });
+    }
+
+    function renderCounters() {
+      const host = $('counters');
+      host.innerHTML = '';
+      if (counters.length === 0) {
+        host.innerHTML = '<div class="muted">No hay ventanillas. Agrega una.</div>';
+        return;
+      }
+      counters.forEach(c => {
+        const el = document.createElement('div');
+        el.className = 'counter';
+        el.innerHTML = `
+          <div style="font-weight:800">${c.label}</div>
+          <div class="num">${c.currentTicket ? c.currentTicket.code : '—'}</div>
+          <div class="status">${c.currentTicket ? 'Atendiendo' : 'Libre'}</div>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <button class="btn ghost" data-action="call" data-id="${c.id}">Llamar</button>
+            <button class="btn ghost" data-action="release" data-id="${c.id}">Liberar</button>
+          </div>
+        `;
+        host.appendChild(el);
+      });
+    }
+
+    function renderHistory() {
+      const host = $('history');
+      host.innerHTML = '';
+      if (history.length === 0) {
+        host.innerHTML = '<div class="muted">Sin historial aún.</div>';
+        return;
+      }
+      history.slice().reverse().forEach(h => {
+        const el = document.createElement('div');
+        el.className = 'ticket';
+        el.style.padding = '8px';
+        el.innerHTML = `
+          <div class="left">
+            <div class="badge">${h.code}</div>
+            <div class="info">
+              <div class="who">${h.code} — ${h.action}</div>
+              <div class="what">${new Date(h.at).toLocaleString()} ${h.counter ? '• ' + h.counter : ''}</div>
+            </div>
+          </div>
+        `;
+        host.appendChild(el);
+      });
+    }
+
+    function updateAll() {
+      renderQueue();
+      renderCounters();
+      renderHistory();
+      const salida = $('salida');
+      salida.textContent = `Turnos en cola: ${queue.length}\nVentanillas: ${counters.length}\nHistorial: ${history.length}`;
+      saveState();
+    }
+
+    // Actions
+    function takeTurn() {
+      const id = uid();
+      const code = genCode();
+      const t = { id, code, createdAt: new Date().toISOString() };
+      queue.push(t);
+      toast(`Turno ${code} generado`, 'success');
+      updateAll();
+    }
+
+    function callClient(counterId = null) {
+      if (queue.length === 0) { toast('No hay turnos en cola', 'info'); return; }
+      // if counterId provided, assign to that counter; else assign to first free counter
+      let counter = null;
+      if (counterId) counter = counters.find(c => c.id === counterId);
+      else counter = counters.find(c => !c.currentTicket);
+      if (!counter) {
+        toast('No hay ventanillas libres. Llama a una ventanilla o agrega una.', 'warn');
+        return;
+      }
+      const ticket = queue.shift();
+      counter.currentTicket = ticket;
+      history.push({ code: ticket.code, action: 'llamado', at: new Date().toISOString(), counter: counter.label });
+      toast(`Llamando ${ticket.code} a ventanilla ${counter.label}`, 'info');
+      updateAll();
+    }
+
+    function callClientToFreeCounter() {
+      const free = counters.find(c => !c.currentTicket);
+      if (!free) { toast('No hay ventanillas libres', 'warn'); return; }
+      callClient(free.id);
+    }
+
+    function skipClient() {
+      if (queue.length === 0) { toast('Cola vacía', 'info'); return; }
+      const t = queue.shift();
+      history.push({ code: t.code, action: 'saltado', at: new Date().toISOString(), counter: null });
+      toast(`Turno ${t.code} saltado`, 'warn');
+      updateAll();
+    }
+
+    function markServed() {
+      // mark first busy counter as served
+      const busy = counters.find(c => c.currentTicket);
+      if (!busy) { toast('No hay clientes siendo atendidos', 'info'); return; }
+      const ticket = busy.currentTicket;
+      history.push({ code: ticket.code, action: 'atendido', at: new Date().toISOString(), counter: busy.label });
+      busy.currentTicket = null;
+      toast(`Turno ${ticket.code} marcado como atendido`, 'success');
+      updateAll();
+    }
+
+    function addCounter(label) {
+      const id = uid();
+      counters.push({ id, label: label || `C${counters.length + 1}`, currentTicket: null });
+      toast(`Ventanilla ${label || `C${counters.length}`} agregada`, 'info');
+      updateAll();
+    }
+
+    function releaseCounter(counterId) {
+      const c = counters.find(x => x.id === counterId);
+      if (!c) return;
+      if (c.currentTicket) {
+        // move current ticket to history as released
+        history.push({ code: c.currentTicket.code, action: 'liberado', at: new Date().toISOString(), counter: c.label });
+        c.currentTicket = null;
+      } else {
+        // remove counter
+        counters = counters.filter(x => x.id !== counterId);
+      }
+      updateAll();
+    }
+
+    function removeTicket(id) {
+      const idx = queue.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const [t] = queue.splice(idx,1);
+      history.push({ code: t.code, action: 'eliminado', at: new Date().toISOString(), counter: null });
+      toast(`Turno ${t.code} eliminado`, 'info');
+      updateAll();
+    }
+
+    // Event wiring
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateAll();
+
+      // default: create two counters if none
+      if (counters.length === 0) { addCounter('A1'); addCounter('B1'); saveState(); }
+
+      $('btn-take').addEventListener('click', takeTurn);
+      $('btn-call').addEventListener('click', () => callClient());
+      $('btn-show').addEventListener('click', updateAll);
+      $('btn-reset').addEventListener('click', () => {
+        if (!confirm('¿Reiniciar sistema? Se perderán datos en memoria local.')) return;
+        queue = []; history = []; counters = []; seq = 0; saveState(); updateAll(); toast('Sistema reiniciado', 'info');
+      });
+
+      $('btn-add-counter').addEventListener('click', () => {
+        const label = $('new-counter').value.trim() || `C${counters.length + 1}`;
+        addCounter(label);
+        $('new-counter').value = '';
+      });
+
+      $('btn-call-free').addEventListener('click', callClientToFreeCounter);
+      $('btn-skip').addEventListener('click', skipClient);
+      $('btn-mark-served').addEventListener('click', markServed);
+
+      // delegation for queue actions
+      $('queue').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (action === 'assign') {
+          // assign to first free counter
+          const free = counters.find(c => !c.currentTicket);
+          if (!free) { toast('No hay ventanillas libres', 'warn'); return; }
+          const idx = queue.findIndex(t => t.id === id);
+          if (idx === -1) return;
+          const ticket = queue.splice(idx,1)[0];
+          free.currentTicket = ticket;
+          history.push({ code: ticket.code, action: 'llamado', at: new Date().toISOString(), counter: free.label });
+          toast(`Asignado ${ticket.code} a ${free.label}`, 'info');
+          updateAll();
+        } else if (action === 'remove') {
+          removeTicket(id);
+        }
+      });
+
+      // delegation for counters actions
+      $('counters').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (action === 'call') callClient(id);
+        if (action === 'release') releaseCounter(id);
+      });
+
+      // keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); takeTurn(); }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); callClientToFreeCounter(); }
+      });
+    });
+  </script>
+</body>
+</html>
